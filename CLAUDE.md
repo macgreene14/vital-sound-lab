@@ -112,6 +112,15 @@ most often guessed wrong.
 | `sample_level` | **Quadratic** | Gain is roughly the square, so raw 0.08 is about −44 dB |
 | `volume` | kSquareRoot, 0..7399.44 | 5473.0404 is the source default — unity. Every factory preset clusters near it |
 | `resonance` | Linear 0..1 | Displayed as a percentage |
+| `osc_*_unison_detune` | **Quadratic 0..10**, default 4.47 | Not 0..1. Under 1.0 with voices stacked is inaudible. Packs median 2.54 when unison is engaged |
+| `filter_*_drive` | Linear **0..20** dB | Not 0..1. Packs sit at 0 median, 4.0 at p75 |
+| `phaser_center`, `eq_*_cutoff` | Semitones 8..136 | Same scale as filter cutoff |
+| `osc_*_frame_spread` | ±70 | Half the wavetable frame count |
+
+The first two of those were originally written as if their range were 0..1,
+which made the "detuned saw stacks" barely detuned and the filter drive
+inaudible. When a parameter's behaviour seems weaker than it should, check its
+range in `synth_parameters.cpp` before turning something else up.
 
 ### Qualities → parameters
 
@@ -171,7 +180,92 @@ byte-reproducible so `git diff` stays meaningful.
 
 ---
 
-## Part 3 — The sounds
+## Part 3 — Reaching past the obvious 30% of Vital
+
+The first four recipes used two oscillators, one filter, effects and mod
+routings. That is maybe 30% of the synth. Mining the installed packs showed
+exactly what was being left out — `python3 mine.py` regenerates this into
+`vitalkit/pack_stats.json`:
+
+| Technique | Share of the 75 installed presets | Our first four |
+|---|---|---|
+| Spectral morph | 69% | unused |
+| Three oscillators | 57% | unused |
+| Phase distortion | 55% | unused |
+| Two filters | 55% | unused |
+| Post filter (fx slot) | 36% | unused |
+| Sample oscillator | 35% | used (as hiss) |
+| Comb filter | 28% | unused |
+| Non-Perlin random | 23% | unused |
+| Unison stack styles | 16% | unused |
+| Frame spread | 8% | unused |
+| Formant filter | 1% | unused |
+
+`vitalkit/spectral.py` wraps these as composable helpers. The ones worth
+reaching for first:
+
+- **`spectral_morph(kind, amount, spread)`** — the biggest source of unfamiliar
+  sound. Transforms the *harmonic content* of whatever table is playing, which
+  is a different thing from frame morphing (crossfading between tables you
+  designed). `harmonic_stretch` and `inharmonic_stretch` pull partials off
+  integer ratios, which is how a saw becomes a bell. `smear` blurs partials
+  into noise clouds. `spread` offsets the morph per unison voice and thickens
+  it considerably.
+- **`second_filter(model, style, cutoff, resonance, serial)`** — two filters in
+  series carve a band instead of just rolling off a top end.
+- **`phase_distort(kind, amount)`** — warps the read position rather than the
+  spectrum. `sync` is the classic hard-sync tear, `pulse` gives variable-width
+  pulse, `quantize` a lo-fi staircase.
+- **`formant_filter(x, y)`** — vowel space. Used by **1 of 75** installed
+  presets, so it is the most distinctive territory available.
+- **`stacked_unison(style, voices, detune)`** — stacks octaves and fifths
+  inside one oscillator rather than a flat detune cluster.
+
+### Genre vocabularies
+
+`vitalkit/genres.py` holds *architecture* — the oscillator, filter and routing
+structure behind a recognisable sound — where `lofi` holds *treatment*. They
+compose, and genres deliberately leave envelopes alone so any genre can be
+built as any archetype:
+
+```python
+params, mods = {}, []
+for p, m in (genres.reese(), lofi.drift(), spectral.spectral_morph("smear")):
+    params.update(p); mods += m
+```
+
+`reese` (detuned saws through a notch — the notch is the part people miss),
+`acid` (diode filter, high resonance, legato), `supersaw`, `hoover` (sync tear),
+`fm_bell` (inharmonic stretch instead of FM operators), `organ` (stacked
+fifths), `vocal_formant`, `granular_texture` (smear + phase disperse),
+`karplus_pluck` (comb filter as a physical string model), `wobble`, `chiptune`
+(no filter at all — that absence *is* the character).
+
+### The lab
+
+```bash
+python3 generate.py                      # 100 presets into Presets/Lab/
+python3 generate.py -n 30 --clean
+python3 generate.py --promote "Pad/Amber Basin"
+```
+
+Combines archetype (envelope and role) × genre (architecture) × wavetable
+family × seeded variation, then gates on **measured** distance in parameter
+space so no two are near-duplicates. Everything is validated before it is
+written.
+
+These are **exploration, not finished patches** — nothing in `Presets/Lab/` has
+been heard, because Vital's headless renderer is broken. They are gitignored;
+`lab-seeds.json` records each recipe so any keeper is reproducible.
+
+When you find one worth keeping, `--promote` turns it into a real recipe in
+`recipes/` with its parameters inlined and a `TUNING` stub to fill in. That is
+how the lab feeds the curated library rather than replacing it: the four
+hand-written sounds stay the library, and the lab is where new ones are found.
+
+---
+
+## Part 4 — The curated sounds
 
 <!-- generated:start -->
 <!-- Regenerate with `python3 build.py --docs`. Edit the recipes' TUNING

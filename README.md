@@ -11,11 +11,17 @@ mapping qualities like warmth, wobble and grit onto actual parameters.
 
 ```
 build.py       compile recipes -> Presets/
+generate.py    explore: 100s of distinct presets -> Presets/Lab/ (gitignored)
+mine.py        learn technique from the installed packs -> pack_stats.json
 reimport.py    report what you changed in Vital, in recipe terms
 docs_gen.py    regenerate CLAUDE.md's per-sound section from recipe TUNING notes
-recipes/       one module per sound
-vitalkit/      wavetable synthesis, sample objects, assembly, validation, lofi helpers
-Presets/       generated .vital files (committed)
+recipes/       one module per curated sound
+vitalkit/      waves, samples, assembly, validation + three vocabularies:
+                 lofi.py      treatment  (hiss, drift, bandlimit, grit)
+                 genres.py    architecture (reese, acid, supersaw, ...)
+                 spectral.py  capability (spectral morph, phase distortion, ...)
+Presets/       curated .vital files (committed)
+Presets/Lab/   generated palette (gitignored; see lab-seeds.json)
 ```
 
 Vital browses `Presets/` as the **Macgreene** pack through a symlink:
@@ -58,7 +64,24 @@ Step 3 is deliberately manual. A recipe is mostly comments explaining why each
 value is what it is, and a machine rewrite would strip exactly the part that
 makes it worth keeping.
 
-## The four sounds
+## Exploring
+
+```bash
+python3 mine.py                           # what do the installed packs actually do?
+python3 generate.py                        # 100 distinct presets into Presets/Lab/
+python3 generate.py --promote "Pad/Amber Basin"   # keeper -> a real recipe
+```
+
+`generate.py` combines archetype (envelope and role) × genre (architecture) ×
+wavetable family × seeded variation, and gates on **measured** distance in
+parameter space so nothing is a near-duplicate. Every one is validated before
+being written.
+
+They are sketches, not finished patches — none has been heard, since Vital's
+headless renderer is broken. Dig through them, and `--promote` the ones worth
+keeping into `recipes/`, where they get documented and protected.
+
+## The four curated sounds
 
 | Sound | Reference | Character |
 |-------|-----------|-----------|
