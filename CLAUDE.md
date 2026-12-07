@@ -265,7 +265,93 @@ hand-written sounds stay the library, and the lab is where new ones are found.
 
 ---
 
-## Part 4 — The curated sounds
+## Part 4 — Drums, synthesized from scratch
+
+`vitalkit/dsp.py` and `vitalkit/drums.py` synthesize drum one-shots as WAV
+files. No samples, no downloads, no licensing question — and this is how the
+machines everyone samples actually worked, so for electronic and lofi material
+it is the authentic method rather than a substitute.
+
+```bash
+vital-drums                              # 3 variants per voice -> Samples/Synth Kit/
+vital-drums --variants 6 --lofi 0.8      # more, dirtier
+vital-drums --lofi 0                     # clean and bright
+```
+
+Drag the folder onto a Drum Rack in Live.
+
+### How each voice is actually made
+
+- **Kick** — a sine whose frequency falls exponentially from ~180 Hz to ~50 Hz.
+  That pitch envelope *is* the kick. Plus a few milliseconds of highpassed
+  noise for the beater, and soft clipping to glue it. The click must stay quiet:
+  at 0.15–0.35 relative level it dragged the measured brightness from 200 Hz
+  past 500, which reads as clicky rather than thumping.
+- **Snare** — two tuned sines (a fundamental around 190 Hz plus a partial near
+  1.5×) for the shell, a bandpassed noise burst at 1.9–3.2 kHz for the rattle,
+  and a *separate* highpassed layer above 4.5 kHz for the crack. The three
+  envelopes differ, which is what stops it sounding like a filtered noise hit.
+- **Hats** — six square waves at deliberately inharmonic ratios (263, 400, 421,
+  474, 587, 845 Hz), highpassed. Non-integer ratios are the point; integer ones
+  sound pitched instead of metallic. Closed and open differ only in decay.
+- **Clap** — three noise bursts offset 6–13 ms apart, plus a longer tail. One
+  burst sounds like a snare; the stagger is what makes it read as hands.
+- **Tom** — like a kick but a gentler sweep (to 72% of start rather than to 25%)
+  with a touch of skin noise.
+- **Rim** — almost pure transient: a tight 1.7–2.6 kHz band decaying in under
+  10 ms, with a short ring under it.
+- **Shaker** — noise with a soft *attack*. The sound is in the envelope, not
+  the tone.
+
+Every voice ends with an 8 ms taper. A one-shot that stops while the waveform is
+still moving clicks on every trigger — cheap to prevent, very audible if you
+don't. An uncapped kick decay sat at 14% amplitude when the file ended.
+
+### Calibration against real samples
+
+Spectral centroid, in Hz — "how bright". Measured against the 25 real samples of
+each type in Live's Core Library:
+
+| Voice | `--lofi 0` | `--lofi 0.35` (default) | `--lofi 0.8` | Live's median |
+|---|---|---|---|---|
+| kick | 318 | 357 | 461 | 792 |
+| snare | 8997 | 4474 | — | 3734 |
+| hat (closed/open) | 13579 | 6227 | 3874 | 9617 |
+| clap | 2871 | 2756 | 2514 | 4213 |
+| tom | 247 | 322 | 440 | 1611 |
+
+Read that as calibration, not a target. The raw voices are plenty bright — it is
+the lofi lowpass that darkens them, which is the point for this palette. For a
+modern, bright kit use `--lofi 0`; for tape-worn use 0.6–0.8. Our kicks and toms
+sit darker than Live's, which mostly reflects that Live's "kick" folder includes
+a lot of clicky electro kicks.
+
+Spectral centroid is the only automated handle on whether a synthesized drum came
+out as the thing it is named after — a "kick" whose energy sits at 8 kHz is a bug
+no structural check would catch. The tests assert a range per voice across four
+seeds, because checking one seed hid a kick that measured 501 Hz at another.
+
+### Pulling real samples instead
+
+`vital-freesound` pulls CC0 one-shots, given a free key from
+<https://freesound.org/apiv2/apply>. Two things to know:
+
+- **Licence filtering is verified, not trusted.** Freesound mixes CC0, CC-BY and
+  CC-BY-NC. The tool requests CC0 and then re-checks the licence on every
+  result, skipping and counting anything else. A filter that silently broke
+  would fill a kit with samples you cannot use in a release.
+- **A key only grants previews**, which are lossy HQ MP3/OGG. Lossless originals
+  need OAuth2 with a user authorisation step. Usually fine for one-shots, but
+  worth knowing up front.
+
+More generally: much of the "free" CC audio online is **NC-ND**, and the ND
+clause forbids derivatives — which makes it unusable for sampling, whatever the
+site says about being free. Downloads land in `Samples/Freesound CC0/` with an
+`ATTRIBUTION.json`, and are gitignored because they are third-party content.
+
+---
+
+## Part 5 — The curated sounds
 
 <!-- generated:start -->
 <!-- Regenerate with `python3 build.py --docs`. Edit the recipes' TUNING

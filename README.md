@@ -25,8 +25,10 @@ Four commands, each resolving the project directory from `--project`,
 ```bash
 vital-build                        # compile recipes -> Presets/
 vital-generate                     # explore: 100 distinct presets -> Presets/Lab/
+vital-drums                        # synthesize a drum kit -> Samples/
 vital-mine                         # learn technique from installed packs
 vital-reimport "Presets/X.vital"   # report what you changed in Vital
+vital-freesound                    # pull CC0 one-shots (needs a free API key)
 ```
 
 Or run them as modules without installing: `python3 -m vitalkit.build`.
@@ -74,8 +76,13 @@ vitalkit/      waves, samples, assembly, validation + three vocabularies:
                  lofi.py      treatment  (hiss, drift, bandlimit, grit)
                  genres.py    architecture (reese, acid, supersaw, ...)
                  spectral.py  capability (spectral morph, phase distortion, ...)
+               plus audio synthesis:
+                 dsp.py       oscillators, biquads, envelopes, WAV I/O
+                 drums.py     drum one-shots from scratch
+                 freesound.py CC0 sample pulling, licence-verified
 Presets/       curated .vital files (committed)
-Presets/Lab/   generated palette (gitignored; see lab-seeds.json)
+Presets/Lab/   100 generated presets (committed)
+Samples/       synthesized drum kits (committed)
 ```
 
 ## Making Vital see the presets
@@ -139,6 +146,28 @@ being written.
 They are sketches, not finished patches — none has been heard, since Vital's
 headless renderer is broken. Dig through them, and `--promote` the ones worth
 keeping into `recipes/`, where they get documented and protected.
+
+## Drums
+
+```bash
+vital-drums                           # 3 variants per voice -> Samples/Synth Kit/
+vital-drums --variants 6 --lofi 0.8   # more, dirtier
+vital-drums --lofi 0                  # clean and bright
+```
+
+Eight voices — kick, snare, closed and open hat, clap, tom, rim, shaker —
+synthesized from oscillators, noise and biquad filters. No samples, no
+licensing question. This is how the machines everyone samples actually worked:
+an 808 kick is a sine with a downward pitch envelope, its hat is six square
+waves at inharmonic ratios. Drag the folder onto a Drum Rack.
+
+Tests assert each voice lands in the right frequency range across several
+seeds, calibrated against the real samples in Live's library — see CLAUDE.md
+Part 4 for the numbers and for how each voice is built.
+
+For recorded samples instead, `vital-freesound` pulls CC0 one-shots given a free
+API key. It re-verifies the licence on every result rather than trusting the
+search filter, and tells you that a key only grants lossy previews.
 
 ## The four curated sounds
 

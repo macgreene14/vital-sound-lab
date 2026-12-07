@@ -35,6 +35,8 @@ vital-build = "vitalkit.build:main_cli"
 vital-generate = "vitalkit.generate:main_cli"
 vital-mine = "vitalkit.mine:main"
 vital-reimport = "vitalkit.reimport:main_cli"
+vital-drums = "vitalkit.drums:main_cli"
+vital-freesound = "vitalkit.freesound:main_cli"
 
 [tool.setuptools]
 packages = ["vitalkit"]
