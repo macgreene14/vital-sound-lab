@@ -368,11 +368,15 @@ def write(presets: list[dict]) -> list[Path]:
 
     written = []
     seeds = {}
+    LAB_DIR.mkdir(parents=True, exist_ok=True)
     for preset in presets:
         meta = preset.pop("_meta")
-        folder = LAB_DIR / meta["archetype"]
-        folder.mkdir(parents=True, exist_ok=True)
-        path = folder / f"{meta['name']}.vital"
+        # Flat, one folder below Presets/. Of the 75 installed presets, 31 sit
+        # directly in Presets/ and 44 one folder down -- nothing is deeper, so
+        # nothing proves Vital scans deeper, and an unscanned preset might as
+        # well not exist. The archetype goes in the filename instead, which is
+        # also what Vital displays, so the browser sorts by role for free.
+        path = LAB_DIR / f"{meta['archetype']} - {meta['name']}.vital"
         path.write_bytes(serialise(preset))
         written.append(path)
         seeds[f"{meta['archetype']}/{meta['name']}"] = {

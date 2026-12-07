@@ -119,3 +119,34 @@ def test_envelope_values_stay_in_range(batch):
                 "attack", "decay", "release"
             }:
                 assert 0.0 <= value <= 2.37842, f"{key}={value} out of range"
+
+
+def test_generated_presets_sit_at_an_attested_folder_depth(tmp_path, monkeypatch):
+    """Vital is only known to scan one folder level below Presets/.
+
+    Of the 75 installed presets, 31 sit directly in `Presets/` and 44 one
+    folder down. Nothing is two levels deep, so nothing proves Vital looks
+    there -- and a preset Vital cannot see is a preset that does not exist.
+    """
+    import generate
+
+    monkeypatch.setattr(generate, "LAB_DIR", tmp_path / "Presets" / "Lab")
+    monkeypatch.setattr(generate, "SEEDS_PATH", tmp_path / "lab-seeds.json")
+    paths = generate.write(generate.generate(3, start_seed=909))
+
+    for path in paths:
+        depth = path.relative_to(tmp_path / "Presets").as_posix().count("/")
+        assert depth <= 1, f"{path} is {depth} folders below Presets/"
+
+
+def test_generated_filenames_carry_their_archetype(tmp_path, monkeypatch):
+    """The filename is what Vital displays, so it has to do the sorting."""
+    import generate
+
+    monkeypatch.setattr(generate, "LAB_DIR", tmp_path / "Presets" / "Lab")
+    monkeypatch.setattr(generate, "SEEDS_PATH", tmp_path / "lab-seeds.json")
+    paths = generate.write(generate.generate(3, start_seed=909))
+
+    archetypes = set(ARCHETYPES)
+    for path in paths:
+        assert any(path.stem.startswith(a) for a in archetypes), path.stem
