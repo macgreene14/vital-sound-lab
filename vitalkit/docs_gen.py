@@ -10,8 +10,10 @@ is rewritten; everything else in CLAUDE.md is hand-written and preserved.
 
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).parent
-CLAUDE_MD = REPO_ROOT / "CLAUDE.md"
+from vitalkit import project
+
+PROJECT = project.find_project()
+CLAUDE_MD = project.claude_md(PROJECT)
 
 START = "<!-- generated:start -->"
 END = "<!-- generated:end -->"

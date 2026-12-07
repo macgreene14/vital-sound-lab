@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from build import build_recipe, discover_recipes
+from vitalkit.build import build_recipe, discover_recipes
 from recipes import odyssey_lead, pawn_shop_keys, tape_haze_pad, wax_sub_bass
 from vitalkit.validate import validate
 

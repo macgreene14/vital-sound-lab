@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from build import write_preset
+from vitalkit.build import write_preset
 from recipes import tape_haze_pad
-from reimport import diff_preset, label_for, report
+from vitalkit.reimport import diff_preset, label_for, report
 
 
 @pytest.fixture
@@ -91,7 +91,7 @@ def test_param_the_recipe_omits_is_reported_when_moved_off_its_default(built):
 def test_a_real_vital_style_full_save_reports_only_genuine_edits(built):
     """Simulate Vital writing every parameter at its default, plus one real edit."""
     from vitalkit.validate import KNOWN_PARAMS
-    from reimport import default_for
+    from vitalkit.reimport import default_for
 
     d = json.loads(built.read_text())
     for name in KNOWN_PARAMS:

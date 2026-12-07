@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from build import discover_recipes
+from vitalkit.build import discover_recipes
 
 REPO = Path(__file__).parent.parent
 ALL = discover_recipes()

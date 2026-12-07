@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vitalkit"
+version = "0.1.0"
+description = "Author Vital synth presets from readable Python recipes, with a sound-design generator and a tuning guide"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-3.0-or-later" }
+authors = [{ name = "Mac Greene" }]
+keywords = ["vital", "synthesizer", "wavetable", "preset", "sound-design", "audio", "music"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Topic :: Multimedia :: Sound/Audio :: Sound Synthesis",
+]
+# Standard library only. The point of this project is that a .vital file is
+# JSON and a wavetable is 2048 floats, so nothing else is required.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://github.com/macgreene14/vital-sound-lab"
+Repository = "https://github.com/macgreene14/vital-sound-lab"
+
+[project.scripts]
+vital-build = "vitalkit.build:main_cli"
+vital-generate = "vitalkit.generate:main_cli"
+vital-mine = "vitalkit.mine:main"
+vital-reimport = "vitalkit.reimport:main_cli"
+
+[tool.setuptools]
+packages = ["vitalkit"]
+
+[tool.setuptools.package-data]
+# Read-only reference data extracted from Vital's own source. See NOTICE.
+vitalkit = ["param_names.txt", "mod_names.txt", "param_labels.json", "param_defaults.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

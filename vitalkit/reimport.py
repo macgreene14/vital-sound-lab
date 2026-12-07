@@ -17,11 +17,11 @@ import json
 import sys
 from pathlib import Path
 
-from build import build_recipe, discover_recipes
+from vitalkit import project
+from vitalkit.build import build_recipe, discover_recipes
 
-_KIT = Path(__file__).parent / "vitalkit"
-_LABELS = json.loads((_KIT / "param_labels.json").read_text())
-_DEFAULTS = json.loads((_KIT / "param_defaults.json").read_text())
+_LABELS = json.loads(project.bundled("param_labels.json").read_text())
+_DEFAULTS = json.loads(project.bundled("param_defaults.json").read_text())
 
 TOLERANCE = 1e-9
 
@@ -160,5 +160,10 @@ def main(argv: list[str]) -> int:
     return 1
 
 
+def main_cli() -> int:
+    """Console-script entry point (`vital-reimport`)."""
+    return main(sys.argv[1:])
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main_cli())

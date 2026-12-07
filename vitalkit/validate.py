@@ -29,14 +29,13 @@ import base64
 import json
 from pathlib import Path
 
+from vitalkit import project
 from vitalkit.preset import LFO_COUNT, MACRO_COUNT, MOD_SLOTS, WAVETABLE_COUNT
 from vitalkit.waves import FRAME_SIZE
 
-_HERE = Path(__file__).parent
-
 KNOWN_PARAMS: set[str] = {
     line.strip()
-    for line in (_HERE / "param_names.txt").read_text().splitlines()
+    for line in project.bundled("param_names.txt").read_text().splitlines()
     if line.strip()
 }
 
@@ -45,7 +44,7 @@ def _load_mod_names() -> tuple[set[str], set[str]]:
     sources: set[str] = set()
     destinations: set[str] = set()
     bucket = None
-    for line in (_HERE / "mod_names.txt").read_text().splitlines():
+    for line in project.bundled("mod_names.txt").read_text().splitlines():
         line = line.strip()
         if not line:
             continue

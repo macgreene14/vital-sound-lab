@@ -34,16 +34,16 @@ import shutil
 import sys
 from pathlib import Path
 
-from vitalkit import genres, lofi, spectral
+from vitalkit import genres, lofi, project, spectral
 from vitalkit.preset import build
 from vitalkit.samples import sine, white_noise
 from vitalkit.units import hz_to_semitones, seconds_to_env
 from vitalkit.validate import validate
 from vitalkit.waves import harmonic_wave, wave_source
 
-REPO_ROOT = Path(__file__).parent
-LAB_DIR = REPO_ROOT / "Presets" / "Lab"
-SEEDS_PATH = REPO_ROOT / "lab-seeds.json"
+PROJECT = project.find_project()
+LAB_DIR = project.lab_dir(PROJECT)
+SEEDS_PATH = project.seeds_path(PROJECT)
 
 # Minimum euclidean distance in normalised feature space between any two
 # accepted presets. Tuned so 100 fit comfortably; raise it and the generator
@@ -364,10 +364,16 @@ def generate(count: int = 100, start_seed: int = 0) -> list[dict]:
 
 
 def write(presets: list[dict]) -> list[Path]:
-    from build import serialise
+    from vitalkit.build import serialise
 
     written = []
-    seeds = {}
+    # Merge rather than replace. Without --clean, previously generated presets
+    # are still on disk, and dropping their seed entries would orphan them --
+    # no recorded recipe means no way to reproduce or --promote them.
+    try:
+        seeds = json.loads(SEEDS_PATH.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        seeds = {}
     LAB_DIR.mkdir(parents=True, exist_ok=True)
     for preset in presets:
         meta = preset.pop("_meta")
@@ -443,7 +449,7 @@ MACROS = ["MORPH", "GRIT", "SPACE", "DRIFT"]
 # TODO: the generated wavetables are reproduced from the seed. Replace these
 # with explicit harmonic lists once you know what the sound needs -- that is
 # where the character lives.
-from generate import make_candidate as _origin
+from vitalkit.generate import make_candidate as _origin
 WAVETABLES = _origin({meta["archetype"]!r}, {meta["genre"]!r}, {meta["family"]!r}, {meta["seed"]})["settings"]["wavetables"]
 SAMPLE = _origin({meta["archetype"]!r}, {meta["genre"]!r}, {meta["family"]!r}, {meta["seed"]})["settings"]["sample"]
 
@@ -474,17 +480,24 @@ def main(argv=None) -> int:
         "--promote", metavar="ARCHETYPE/NAME",
         help='turn a keeper into a recipe, e.g. --promote "Pad/Amber Basin"',
     )
+    ap.add_argument("--project", help="project directory (default: nearest with recipes/)")
     args = ap.parse_args(argv)
+
+    global PROJECT, LAB_DIR, SEEDS_PATH
+    PROJECT = project.find_project(args.project)
+    LAB_DIR = project.lab_dir(PROJECT)
+    SEEDS_PATH = project.seeds_path(PROJECT)
+    project.ensure_importable(PROJECT)
 
     if args.promote:
         source = promote(args.promote)
         slug = args.promote.split("/", 1)[1].lower().replace(" ", "_")
-        out = REPO_ROOT / "recipes" / f"{slug}.py"
+        out = project.recipes_dir(PROJECT) / f"{slug}.py"
         if out.exists():
-            print(f"{out.relative_to(REPO_ROOT)} already exists", file=sys.stderr)
+            print(f"{out.relative_to(PROJECT)} already exists", file=sys.stderr)
             return 1
         out.write_text(source)
-        print(f"wrote {out.relative_to(REPO_ROOT)}")
+        print(f"wrote {out.relative_to(PROJECT)}")
         print("Now: fill in TUNING, inline the wavetables, then `python3 build.py`")
         return 0
 
@@ -501,12 +514,17 @@ def main(argv=None) -> int:
         by_arch[meta["archetype"]] = by_arch.get(meta["archetype"], 0) + 1
         by_genre[meta["genre"]] = by_genre.get(meta["genre"], 0) + 1
 
-    print(f"\nwrote {len(paths)} presets to {LAB_DIR.relative_to(REPO_ROOT)}/")
+    print(f"\nwrote {len(paths)} presets to {LAB_DIR.relative_to(PROJECT)}/")
     print(f"recipes recorded in {SEEDS_PATH.name}\n")
     print("  by archetype:", ", ".join(f"{k} {v}" for k, v in sorted(by_arch.items())))
     print("  by genre:    ", ", ".join(f"{k} {v}" for k, v in sorted(by_genre.items())))
     return 0
 
 
+def main_cli() -> int:
+    """Console-script entry point (`vital-generate`)."""
+    return main()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main_cli())

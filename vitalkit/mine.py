@@ -28,8 +28,11 @@ import statistics
 import sys
 from pathlib import Path
 
+from vitalkit import project
+
 PACK_GLOB = os.path.expanduser("~/Music/Vital/*/Presets/**/*.vital")
-OUT_PATH = Path(__file__).parent / "vitalkit" / "pack_stats.json"
+PROJECT = project.find_project()
+OUT_PATH = project.pack_stats_path(PROJECT)
 
 # Parameters whose distribution tells us something about how a sound is built.
 PARAMS_OF_INTEREST = [

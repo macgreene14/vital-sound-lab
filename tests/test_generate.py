@@ -10,7 +10,7 @@ import itertools
 
 import pytest
 
-from generate import (
+from vitalkit.generate import (
     ARCHETYPES,
     MIN_DISTANCE,
     WAVE_FAMILIES,
@@ -128,7 +128,7 @@ def test_generated_presets_sit_at_an_attested_folder_depth(tmp_path, monkeypatch
     folder down. Nothing is two levels deep, so nothing proves Vital looks
     there -- and a preset Vital cannot see is a preset that does not exist.
     """
-    import generate
+    from vitalkit import generate
 
     monkeypatch.setattr(generate, "LAB_DIR", tmp_path / "Presets" / "Lab")
     monkeypatch.setattr(generate, "SEEDS_PATH", tmp_path / "lab-seeds.json")
@@ -141,7 +141,7 @@ def test_generated_presets_sit_at_an_attested_folder_depth(tmp_path, monkeypatch
 
 def test_generated_filenames_carry_their_archetype(tmp_path, monkeypatch):
     """The filename is what Vital displays, so it has to do the sorting."""
-    import generate
+    from vitalkit import generate
 
     monkeypatch.setattr(generate, "LAB_DIR", tmp_path / "Presets" / "Lab")
     monkeypatch.setattr(generate, "SEEDS_PATH", tmp_path / "lab-seeds.json")
@@ -150,3 +150,27 @@ def test_generated_filenames_carry_their_archetype(tmp_path, monkeypatch):
     archetypes = set(ARCHETYPES)
     for path in paths:
         assert any(path.stem.startswith(a) for a in archetypes), path.stem
+
+
+def test_second_generate_run_preserves_earlier_seeds(tmp_path, monkeypatch):
+    """lab-seeds.json is what makes a generated preset reproducible.
+
+    Running the generator again without --clean must not drop the entries for
+    presets already on disk, or those files become orphans with no recorded
+    recipe and no way to rebuild or promote them.
+    """
+    import json
+
+    from vitalkit import generate
+
+    monkeypatch.setattr(generate, "LAB_DIR", tmp_path / "Presets" / "Lab")
+    monkeypatch.setattr(generate, "SEEDS_PATH", tmp_path / "lab-seeds.json")
+
+    generate.write(generate.generate(3, start_seed=100))
+    first = set(json.loads((tmp_path / "lab-seeds.json").read_text()))
+
+    generate.write(generate.generate(3, start_seed=500))
+    after = set(json.loads((tmp_path / "lab-seeds.json").read_text()))
+
+    assert first <= after, f"lost seeds: {first - after}"
+    assert len(after) == 6

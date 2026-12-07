@@ -24,12 +24,15 @@ import pkgutil
 import sys
 from pathlib import Path
 
+from vitalkit import project
 from vitalkit.preset import build
 from vitalkit.validate import validate
 
-REPO_ROOT = Path(__file__).parent
-PRESETS_DIR = REPO_ROOT / "Presets"
-MANIFEST_PATH = REPO_ROOT / ".build-manifest.json"
+# Resolved from the working directory at import time; the CLI overrides it from
+# --project. See vitalkit/project.py for why this is not Path(__file__).parent.
+PROJECT = project.find_project()
+PRESETS_DIR = project.presets_dir(PROJECT)
+MANIFEST_PATH = project.manifest_path(PROJECT)
 
 RECIPE_FIELDS = (
     "NAME",
@@ -44,8 +47,9 @@ RECIPE_FIELDS = (
 )
 
 
-def discover_recipes() -> list:
-    """Every module under `recipes/`, sorted by name for stable output."""
+def discover_recipes(proj: Path | None = None) -> list:
+    """Every module under the project's `recipes/`, sorted for stable output."""
+    project.ensure_importable(proj or PROJECT)
     import recipes
 
     found = []
@@ -153,7 +157,20 @@ def write_preset(
     return "written", path
 
 
+def _apply_project(argv: list[str]) -> list[str]:
+    """Honour --project PATH by repointing this module's resolved paths."""
+    global PROJECT, PRESETS_DIR, MANIFEST_PATH
+    if "--project" in argv:
+        i = argv.index("--project")
+        PROJECT = project.find_project(argv[i + 1])
+        PRESETS_DIR = project.presets_dir(PROJECT)
+        MANIFEST_PATH = project.manifest_path(PROJECT)
+        argv = argv[:i] + argv[i + 2:]
+    return argv
+
+
 def main(argv: list[str]) -> int:
+    argv = _apply_project(argv)
     force = "--force" in argv
     docs_only = "--docs" in argv
     names = [a for a in argv if not a.startswith("--")]
@@ -177,7 +194,7 @@ def main(argv: list[str]) -> int:
                 )
 
     try:
-        from docs_gen import generate_docs
+        from vitalkit.docs_gen import generate_docs
 
         generate_docs(discover_recipes())
         print("  docs             CLAUDE.md")
@@ -187,5 +204,10 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+def main_cli() -> int:
+    """Console-script entry point (`vital-build`)."""
+    return main(sys.argv[1:])
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main_cli())
