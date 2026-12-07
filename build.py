@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Compile recipes into `.vital` presets.
+
+    python3 build.py                 # build everything
+    python3 build.py odyssey_lead    # build one recipe
+    python3 build.py --force         # overwrite presets edited in Vital
+    python3 build.py --docs          # regenerate CLAUDE.md's generated section
+
+A recipe module declares: NAME, STYLE, COMMENT, MACROS (4), WAVETABLES (3),
+PARAMS, MODS, SAMPLE, TUNING.
+
+**Why the manifest exists.** Presets are committed *and* meant to be tuned in
+Vital's GUI, so a naive rebuild would silently destroy your tuning. The manifest
+records the hash this tool last wrote for each preset; if the file on disk no
+longer matches, it was edited elsewhere and the build leaves it alone. Losing
+tuning without being told is the one failure this whole design exists to
+prevent, so it fails closed and `--force` is the explicit way through.
+"""
+
+import hashlib
+import importlib
+import json
+import pkgutil
+import sys
+from pathlib import Path
+
+from vitalkit.preset import build
+from vitalkit.validate import validate
+
+REPO_ROOT = Path(__file__).parent
+PRESETS_DIR = REPO_ROOT / "Presets"
+MANIFEST_PATH = REPO_ROOT / ".build-manifest.json"
+
+RECIPE_FIELDS = (
+    "NAME",
+    "STYLE",
+    "COMMENT",
+    "MACROS",
+    "WAVETABLES",
+    "PARAMS",
+    "MODS",
+    "SAMPLE",
+    "TUNING",
+)
+
+
+def discover_recipes() -> list:
+    """Every module under `recipes/`, sorted by name for stable output."""
+    import recipes
+
+    found = []
+    for info in pkgutil.iter_modules(recipes.__path__):
+        found.append(importlib.import_module(f"recipes.{info.name}"))
+    return sorted(found, key=lambda m: m.NAME)
+
+
+def build_recipe(module) -> dict:
+    """Turn a recipe module into a preset dict."""
+    missing = [f for f in RECIPE_FIELDS if not hasattr(module, f)]
+    if missing:
+        raise ValueError(f"{module.__name__}: recipe is missing {missing}")
+
+    return build(
+        name=module.NAME,
+        style=module.STYLE,
+        comment=module.COMMENT,
+        macros=module.MACROS,
+        params=module.PARAMS,
+        mods=module.MODS,
+        wavetables=module.WAVETABLES,
+        sample=module.SAMPLE,
+    )
+
+
+def serialise(preset: dict) -> bytes:
+    """Stable, diff-friendly bytes. Sorted keys so reordering never shows up."""
+    return json.dumps(preset, indent=1, sort_keys=True).encode("utf-8")
+
+
+def preset_path(module, output_dir: Path | None = None) -> Path:
+    """`<output>/<NAME>.vital`.
+
+    The filename carries the name Vital displays -- `loadFromFile` calls
+    `setPresetName(getFileNameWithoutExtension())` and ignores the JSON's own
+    name -- so deriving it from NAME keeps the browser honest by construction.
+    """
+    return (output_dir or PRESETS_DIR) / f"{module.NAME}.vital"
+
+
+def _load_manifest(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def write_preset(
+    module,
+    force: bool = False,
+    output_dir: Path | None = None,
+    manifest_path: Path | None = None,
+) -> tuple[str, Path]:
+    """Build, validate and write one recipe.
+
+    Returns (status, path) where status is "written", "unchanged" or
+    "skipped-edited". Exits on validation errors rather than writing a preset
+    Vital would mis-load or silently mangle.
+    """
+    path = preset_path(module, output_dir)
+    manifest_file = manifest_path or MANIFEST_PATH
+
+    preset = build_recipe(module)
+    errs, warns = validate(preset)
+    for warning in warns:
+        print(f"  warn  {module.NAME}: {warning}")
+    if errs:
+        for err in errs:
+            print(f"  ERROR {module.NAME}: {err}", file=sys.stderr)
+        raise SystemExit(f"{module.NAME} failed validation; nothing written")
+
+    payload = serialise(preset)
+    digest = hashlib.sha256(payload).hexdigest()
+    manifest = _load_manifest(manifest_file)
+
+    if path.exists():
+        current = hashlib.sha256(path.read_bytes()).hexdigest()
+        if current == digest:
+            return "unchanged", path
+        recorded = manifest.get(path.name)
+        if not force and recorded is not None and current != recorded:
+            return "skipped-edited", path
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload)
+    manifest[path.name] = digest
+    manifest_file.write_text(json.dumps(manifest, indent=1, sort_keys=True))
+    return "written", path
+
+
+def main(argv: list[str]) -> int:
+    force = "--force" in argv
+    docs_only = "--docs" in argv
+    names = [a for a in argv if not a.startswith("--")]
+
+    modules = discover_recipes()
+    if names:
+        modules = [m for m in modules if m.__name__.split(".")[-1] in names]
+        if not modules:
+            print(f"no recipes matched {names}", file=sys.stderr)
+            return 1
+
+    if not docs_only:
+        for module in modules:
+            status, path = write_preset(module, force=force)
+            print(f"  {status:16s} {path.name}")
+            if status == "skipped-edited":
+                print(
+                    f"      edited in Vital since the last build. Run "
+                    f'`python3 reimport.py "{path}"` to see what changed, '
+                    f"or --force to overwrite."
+                )
+
+    try:
+        from docs_gen import generate_docs
+
+        generate_docs(discover_recipes())
+        print("  docs             CLAUDE.md")
+    except ImportError:
+        pass
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
