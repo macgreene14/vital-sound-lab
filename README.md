@@ -153,7 +153,11 @@ keeping into `recipes/`, where they get documented and protected.
 vital-drums                           # 3 variants per voice -> Samples/Synth Kit/
 vital-drums --variants 6 --lofi 0.8   # more, dirtier
 vital-drums --lofi 0                  # clean and bright
+vital-drums --install                 # copy into Live's User Library
 ```
+
+Use `--install` to get them into Live's browser. **Live does not follow
+symlinks** (Vital does), so a symlinked kit silently never appears.
 
 Eight voices — kick, snare, closed and open hat, clap, tom, rim, shaker —
 synthesized from oscillators, noise and biquad filters. No samples, no

@@ -269,6 +269,36 @@ def build_kit(
     return paths
 
 
+LIVE_USER_LIBRARY = Path.home() / "Music" / "Ableton" / "User Library" / "Samples"
+
+
+def install_kit(kit_dir: str | Path, dest_root: str | Path | None = None) -> Path:
+    """Copy a kit into Live's User Library so its browser can see it.
+
+    Copies rather than symlinks on purpose. Live's browser indexes the User
+    Library but does **not** traverse symlinks -- a symlinked kit never appears
+    and never gets indexed, with no error to explain why. (Vital's own browser
+    does follow them, which makes the difference easy to misdiagnose.)
+
+    Re-running overwrites, so regenerating a kit and re-installing keeps the two
+    copies identical.
+    """
+    import shutil
+
+    kit_dir = Path(kit_dir)
+    root = Path(dest_root).expanduser() if dest_root else LIVE_USER_LIBRARY
+    dest = root / kit_dir.name
+
+    if dest.is_symlink():
+        dest.unlink()  # clear a previous symlink attempt
+    root.mkdir(parents=True, exist_ok=True)
+    dest.mkdir(exist_ok=True)
+
+    for wav in sorted(kit_dir.glob("*.wav")):
+        shutil.copy2(wav, dest / wav.name)
+    return dest
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Synthesize a drum kit from scratch.")
     ap.add_argument("-v", "--variants", type=int, default=3,
@@ -278,6 +308,11 @@ def main(argv=None) -> int:
                     help="0..1 degradation amount (default 0.35)")
     ap.add_argument("--name", default="Synth Kit", help="kit folder name")
     ap.add_argument("--project", help="project directory")
+    ap.add_argument(
+        "--install", nargs="?", const="auto", metavar="PATH",
+        help="also copy the kit into Live's User Library (or PATH). Live's "
+             "browser does not traverse symlinks, so real files are required.",
+    )
     args = ap.parse_args(argv)
 
     if not 0.0 <= args.lofi <= 1.0:
@@ -294,7 +329,14 @@ def main(argv=None) -> int:
     for name in sorted(VOICES):
         made = [p for p in paths if p.stem.startswith(name)]
         print(f"  {name:12s} {len(made)}")
-    print("\nDrag the folder onto a Drum Rack in Live to play it.")
+    if args.install:
+        installed = install_kit(out_dir, None if args.install == "auto" else args.install)
+        print(f"\ninstalled to {installed}")
+        print("It appears in Live under User Library > Samples.")
+    else:
+        print("\nDrag the folder onto a Drum Rack in Live to play it.")
+        print("Not showing in Live's browser? Use --install: Live's browser "
+              "does not follow symlinks.")
     return 0
 
 

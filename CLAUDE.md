@@ -278,7 +278,19 @@ vital-drums --variants 6 --lofi 0.8      # more, dirtier
 vital-drums --lofi 0                     # clean and bright
 ```
 
-Drag the folder onto a Drum Rack in Live.
+```bash
+vital-drums --install                    # also copy into Live's User Library
+```
+
+**Live's browser does not follow symlinks; Vital's does.** This asymmetry is
+easy to misdiagnose. A kit symlinked into `~/Music/Ableton/User Library/Samples`
+never appears in Live's browser and never enters its index
+(`~/Library/Application Support/Ableton/Live Database/Live-files-*.db`), with no
+error explaining why — whereas the preset pack symlinked at
+`~/Music/Vital/Macgreene` works fine, because Vital does its own scanning. Use
+`--install`, which copies real files. Folder nesting itself is fine in both.
+
+Then drag the folder onto a Drum Rack in Live.
 
 ### How each voice is actually made
 

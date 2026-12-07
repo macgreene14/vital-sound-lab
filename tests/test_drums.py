@@ -139,3 +139,33 @@ def test_committed_kit_matches_the_current_code(tmp_path):
         f"{len(stale)} committed sample(s) differ from what the code renders: "
         f"{stale}. Re-run `vital-drums --variants 3` and commit."
     )
+
+
+def test_install_kit_copies_real_files_not_a_symlink(tmp_path):
+    """Live's browser does not traverse symlinks, so a copy is required."""
+    from vitalkit.drums import install_kit
+
+    kit = tmp_path / "Kit"
+    build_kit(kit, variants=1, seed=0)
+    dest = install_kit(kit, tmp_path / "UserLibrary")
+
+    assert not dest.is_symlink()
+    wavs = sorted(dest.glob("*.wav"))
+    assert len(wavs) == len(VOICES)
+    for w in wavs:
+        assert not w.is_symlink()
+        assert w.read_bytes() == (kit / w.name).read_bytes()
+
+
+def test_install_kit_replaces_a_previous_symlink(tmp_path):
+    from vitalkit.drums import install_kit
+
+    kit = tmp_path / "Kit"
+    build_kit(kit, variants=1, seed=0)
+    root = tmp_path / "UserLibrary"
+    root.mkdir()
+    (root / "Kit").symlink_to(kit)          # the broken arrangement
+
+    dest = install_kit(kit, root)
+    assert not dest.is_symlink()
+    assert len(list(dest.glob("*.wav"))) == len(VOICES)
