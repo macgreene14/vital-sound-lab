@@ -85,3 +85,29 @@ def test_recipe_is_deterministic():
     assert json.dumps(build_recipe(tape_haze_pad)) == json.dumps(
         build_recipe(tape_haze_pad)
     )
+
+
+def test_unrecorded_preset_is_not_clobbered(out):
+    """A preset on disk with no manifest entry must be treated as possibly edited.
+
+    The manifest is gitignored, so a fresh clone has none. Clone, tune in Vital,
+    build -- without this the tuning is silently overwritten, which is the exact
+    failure the manifest exists to prevent.
+    """
+    _s, path = write_preset(tape_haze_pad, **out)
+    _edit_on_disk(path, "filter_1_cutoff", 99.0)
+    out["manifest_path"].unlink(missing_ok=True)  # simulate a fresh clone
+    before = path.read_bytes()
+    assert write_preset(tape_haze_pad, **out)[0] == "skipped-edited"
+    assert path.read_bytes() == before
+
+
+def test_unmodified_preset_without_manifest_is_unchanged(out):
+    """A fresh clone must not report every committed preset as edited.
+
+    Builds are byte-reproducible, so an untouched committed preset hashes equal
+    to what the recipe produces and needs no manifest entry to be recognised.
+    """
+    write_preset(tape_haze_pad, **out)
+    out["manifest_path"].unlink(missing_ok=True)
+    assert write_preset(tape_haze_pad, **out)[0] == "unchanged"

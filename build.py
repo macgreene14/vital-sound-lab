@@ -126,8 +126,24 @@ def write_preset(
         current = hashlib.sha256(path.read_bytes()).hexdigest()
         if current == digest:
             return "unchanged", path
+
+        # The file differs from what the recipe now produces. Two reasons are
+        # possible and they need opposite handling, which is the whole reason a
+        # manifest exists:
+        #
+        #   current == recorded  -> the file is exactly what we last wrote, so
+        #                           the difference came from editing the recipe.
+        #                           Write it.
+        #   current != recorded  -> something else changed the file. Leave it.
+        #
+        # A missing manifest entry falls into the second case deliberately. The
+        # manifest is gitignored, so a fresh clone has none -- and silently
+        # overwriting on a clone-tune-build sequence is exactly the data loss
+        # this is here to prevent. An untouched committed preset is caught by
+        # the `current == digest` check above, because builds are reproducible,
+        # so failing closed here costs nothing in the normal case.
         recorded = manifest.get(path.name)
-        if not force and recorded is not None and current != recorded:
+        if not force and current != recorded:
             return "skipped-edited", path
 
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -19,45 +19,91 @@ from pathlib import Path
 
 from build import build_recipe, discover_recipes
 
-_LABELS = json.loads((Path(__file__).parent / "vitalkit" / "param_labels.json").read_text())
+_KIT = Path(__file__).parent / "vitalkit"
+_LABELS = json.loads((_KIT / "param_labels.json").read_text())
+_DEFAULTS = json.loads((_KIT / "param_defaults.json").read_text())
 
 TOLERANCE = 1e-9
 
 
-def label_for(param: str) -> str:
-    """Human label for a parameter, e.g. filter_1_cutoff -> "Cutoff".
+def _resolve(param: str, table: dict):
+    """Look a parameter up, falling back to stripping leading name segments.
 
-    Most parameters are declared from a shared template in
-    `synth_parameters.cpp` -- the filter block defines "cutoff" once and the
-    engine prefixes it per instance -- so resolving falls back to stripping
-    leading segments until something matches.
+    Most parameters come from a shared template in `synth_parameters.cpp` -- the
+    filter block declares "cutoff" once and the engine prefixes it per instance
+    -- so `filter_1_cutoff` resolves via `cutoff`.
     """
-    if param in _LABELS:
-        return _LABELS[param]
+    if param in table:
+        return table[param]
     parts = param.split("_")
     for i in range(1, len(parts)):
         candidate = "_".join(parts[i:])
-        if candidate in _LABELS:
-            return _LABELS[candidate]
-    return param
+        if candidate in table:
+            return table[candidate]
+    return None
+
+
+def default_for(param: str) -> float | None:
+    """Vital's default for a parameter, or None if it isn't known."""
+    return _resolve(param, _DEFAULTS)
+
+
+def label_for(param: str) -> str:
+    """Human label for a parameter, e.g. filter_1_cutoff -> "Cutoff"."""
+    return _resolve(param, _LABELS) or param
 
 
 def diff_preset(module, path: str | Path) -> list[tuple[str, float, float]]:
-    """(param, recipe value, on-disk value) for every scalar that differs."""
+    """(param, baseline value, on-disk value) for every scalar that moved.
+
+    Vital writes *all* 772 parameters when it saves, while a recipe sets around
+    a hundred. So the baseline differs by parameter:
+
+      * the recipe sets it  -> compare against the recipe's value
+      * the recipe doesn't  -> compare against Vital's own default, since that
+                               is what the preset was loading with
+
+    Without the second rule every GUI save would report hundreds of untouched
+    default-valued parameters and bury the handful you actually changed.
+    Parameters whose default isn't known are skipped; `unchecked_count` reports
+    how many, so the omission is visible rather than silent.
+    """
     recipe = build_recipe(module)["settings"]
     with open(path) as fh:
         on_disk = json.load(fh)["settings"]
 
     changes = []
     for key in sorted(set(recipe) | set(on_disk)):
-        a, b = recipe.get(key), on_disk.get(key)
-        if isinstance(a, (list, dict)) or isinstance(b, (list, dict)):
+        mine, theirs = recipe.get(key), on_disk.get(key)
+        if isinstance(mine, (list, dict)) or isinstance(theirs, (list, dict)):
             continue
-        if a is None or b is None:
-            changes.append((key, a, b))
-        elif abs(float(a) - float(b)) > TOLERANCE:
-            changes.append((key, float(a), float(b)))
+
+        if mine is None:
+            baseline = default_for(key)
+            if baseline is None:
+                continue  # no known default; counted by unchecked_count
+        else:
+            baseline = mine
+
+        if theirs is None:
+            changes.append((key, float(baseline), None))
+        elif abs(float(baseline) - float(theirs)) > TOLERANCE:
+            changes.append((key, float(baseline), float(theirs)))
     return changes
+
+
+def unchecked_count(module, path: str | Path) -> int:
+    """Parameters on disk that the recipe omits and whose default is unknown."""
+    recipe = build_recipe(module)["settings"]
+    with open(path) as fh:
+        on_disk = json.load(fh)["settings"]
+    return sum(
+        1
+        for key, value in on_disk.items()
+        if key not in recipe
+        and not isinstance(value, (list, dict))
+        and default_for(key) is None
+    )
 
 
 def report(module, path: str | Path) -> str:
@@ -69,18 +115,28 @@ def report(module, path: str | Path) -> str:
     lines = [
         f"{module.NAME}: {len(changes)} parameter(s) changed in Vital",
         "",
-        f"  {'PARAMETER'.ljust(width)}  {'RECIPE':>12}  {'IN VITAL':>12}   (key)",
+        f"  {'PARAMETER'.ljust(width)}  {'BASELINE':>12}  {'IN VITAL':>12}   (key)",
     ]
-    for param, recipe_value, disk_value in changes:
-        rv = "absent" if recipe_value is None else f"{recipe_value:.4f}"
+    for param, baseline, disk_value in changes:
+        bv = "absent" if baseline is None else f"{baseline:.4f}"
         dv = "absent" if disk_value is None else f"{disk_value:.4f}"
         lines.append(
-            f"  {label_for(param).ljust(width)}  {rv:>12}  {dv:>12}   {param}"
+            f"  {label_for(param).ljust(width)}  {bv:>12}  {dv:>12}   {param}"
         )
+
+    skipped = unchecked_count(module, path)
+    if skipped:
+        lines += [
+            "",
+            f"  ({skipped} parameter(s) the recipe omits have no known default "
+            "and were not compared.)",
+        ]
+
     lines += [
         "",
-        "Fold the ones you meant into the recipe, then rebuild. Nothing is",
-        "rewritten automatically -- the comments in a recipe are the point.",
+        "BASELINE is the recipe's value where it sets one, otherwise Vital's",
+        "default. Fold the changes you meant into the recipe, then rebuild.",
+        "Nothing is rewritten automatically -- a recipe's comments are the point.",
     ]
     return "\n".join(lines)
 

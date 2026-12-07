@@ -65,3 +65,42 @@ def test_label_for_resolves_templated_params():
 
 def test_label_for_falls_back_to_the_raw_name():
     assert label_for("not_a_real_param") == "not_a_real_param"
+
+
+def test_params_the_recipe_omits_are_ignored_when_at_their_default(built):
+    """Vital writes full state on save -- all 772 parameters.
+
+    A recipe sets ~100 of them. Without filtering by default value the report
+    buries the real changes under hundreds of untouched rows.
+    """
+    d = json.loads(built.read_text())
+    d["settings"]["delay_on"] = 0.0  # Vital's default; recipe never sets it
+    d["settings"]["chorus_delay_1"] = -9.0  # also a default
+    built.write_text(json.dumps(d))
+    assert diff_preset(tape_haze_pad, built) == []
+
+
+def test_param_the_recipe_omits_is_reported_when_moved_off_its_default(built):
+    d = json.loads(built.read_text())
+    d["settings"]["delay_on"] = 1.0  # user switched the delay on in Vital
+    built.write_text(json.dumps(d))
+    changes = diff_preset(tape_haze_pad, built)
+    assert ("delay_on", 0.0, 1.0) in changes
+
+
+def test_a_real_vital_style_full_save_reports_only_genuine_edits(built):
+    """Simulate Vital writing every parameter at its default, plus one real edit."""
+    from vitalkit.validate import KNOWN_PARAMS
+    from reimport import default_for
+
+    d = json.loads(built.read_text())
+    for name in KNOWN_PARAMS:
+        if name not in d["settings"]:
+            fallback = default_for(name)
+            if fallback is not None:
+                d["settings"][name] = fallback
+    d["settings"]["filter_1_resonance"] = 0.9
+    built.write_text(json.dumps(d))
+
+    changes = diff_preset(tape_haze_pad, built)
+    assert [c[0] for c in changes] == ["filter_1_resonance"]
