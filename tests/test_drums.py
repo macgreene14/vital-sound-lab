@@ -113,3 +113,29 @@ def test_lofi_treatment_darkens_and_does_not_break_the_signal():
     assert peak(dirty) <= 1.0
     assert rms(dirty) > 0.005
     assert spectral_centroid(dirty) < spectral_centroid(clean)
+
+
+def test_committed_kit_matches_the_current_code(tmp_path):
+    """The samples in Samples/Synth Kit/ must be what the code renders now.
+
+    Presets get this guarantee from build.py's manifest; samples had nothing,
+    and the committed kit silently went stale the moment the kick and snare
+    were fixed. A committed artifact that no longer matches its generator is a
+    quiet lie about what the code does.
+    """
+    from pathlib import Path
+
+    committed = Path(__file__).parent.parent / "Samples" / "Synth Kit"
+    if not committed.is_dir():
+        pytest.skip("no committed kit in this checkout")
+
+    stale = []
+    for path in build_kit(tmp_path, variants=3, seed=0):
+        current = committed / path.name
+        if not current.exists() or current.read_bytes() != path.read_bytes():
+            stale.append(path.name)
+
+    assert not stale, (
+        f"{len(stale)} committed sample(s) differ from what the code renders: "
+        f"{stale}. Re-run `vital-drums --variants 3` and commit."
+    )
