@@ -55,3 +55,22 @@ def test_discovery_finds_all_four():
 
 def test_each_recipe_covers_a_distinct_role():
     assert {m.STYLE for m in ALL} == {"Pad", "Bass", "Lead", "Keys"}
+
+
+@pytest.mark.parametrize("m", ALL, ids=lambda m: m.NAME)
+def test_engaged_unison_is_actually_detuned(m):
+    """unison_detune is 0..10 (default 4.47), not 0..1.
+
+    Across the installed packs, presets with unison engaged use a median of
+    2.54 and a p25 of 1.07. A value under 1.0 with several voices stacked is
+    effectively no detuning -- the voices pile up in unison and the sound is
+    thin, however wide the recipe's notes claim it is.
+    """
+    settings = build_recipe(m)["settings"]
+    for osc in (1, 2, 3):
+        voices = settings.get(f"osc_{osc}_unison_voices", 1.0)
+        detune = settings.get(f"osc_{osc}_unison_detune")
+        if voices > 1 and detune is not None:
+            assert detune >= 1.0, (
+                f"osc_{osc}: {voices:.0f} voices at detune {detune} is inaudible"
+            )

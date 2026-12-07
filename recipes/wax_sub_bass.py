@@ -50,7 +50,7 @@ _params = {
     "osc_2_level": 0.30,
     "osc_2_transpose": 0.0,
     "osc_2_unison_voices": 2.0,
-    "osc_2_unison_detune": 0.12,
+    "osc_2_unison_detune": 1.4,
     "osc_2_stereo_spread": 0.3,
     "osc_2_destination": 0.0,
     "osc_3_on": 0.0,
@@ -60,7 +60,7 @@ _params = {
     "filter_1_style": 1.0,  # 24dB
     "filter_1_cutoff": hz_to_semitones(180.0),
     "filter_1_resonance": 0.5,
-    "filter_1_drive": 0.35,
+    "filter_1_drive": 4.5,
     "filter_1_keytrack": 0.2,
     "filter_1_mix": 1.0,
     "filter_1_filter_input": 0.0,
